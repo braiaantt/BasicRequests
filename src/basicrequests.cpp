@@ -1,0 +1,108 @@
+#include "basicrequests.h"
+#include <QUrl>
+#include <QDir>
+
+BasicRequests::BasicRequests(QObject *parent) :
+    QObject(parent), networkManager(new QNetworkAccessManager(this))
+{
+
+}
+
+//------ Requests ------
+
+QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body, const Headers &headers, int requestCode)
+{
+    if(hostName.isEmpty()){
+        qWarning()<<"Host Name inexistent";
+        return nullptr;
+    }
+
+    QNetworkRequest request = makeRequest(route, headers);
+
+    QNetworkReply *reply = networkManager->post(request, body);
+    reply->setProperty("requestTag", requestCode);
+    connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
+
+    return reply;
+}
+
+QNetworkReply* BasicRequests::get(const QString &route, const Headers &headers, int requestCode)
+{
+    if(hostName.isEmpty()){
+        qWarning()<<"Host Name inexistent";
+        return nullptr;
+    }
+
+    QNetworkRequest request = makeRequest(route, headers);
+
+    QNetworkReply *reply = networkManager->get(request);
+    reply->setProperty("requestTag", requestCode);
+    connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
+
+    return reply;
+}
+
+//------ Requests Slots ------
+
+void BasicRequests::requestFinished(){
+
+    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
+
+    if(reply->error() == QNetworkReply::NoError){
+        emit requestSuccess(reply);
+    } else {
+        emit requestError(reply);
+    }
+
+    reply->deleteLater();
+
+}
+
+//------ Helpers ------
+
+QNetworkRequest BasicRequests::makeRequest(const QString &route, const Headers &headers){
+
+    QNetworkRequest request(makeUrl(route));
+
+    //set headers to request
+    for (auto it = headers.headers.begin(); it != headers.headers.end(); ++it) {
+        request.setRawHeader(it.key(), it.value());
+    }
+
+    return request;
+
+}
+
+QUrl BasicRequests::makeUrl(const QString &route)
+{
+    QString urlStr = hostName;
+
+    if(route.startsWith('/'))
+        urlStr += route;
+    else
+        urlStr += '/' + route;
+
+    return QUrl::fromUserInput(urlStr);
+}
+
+//------ Setters ------
+
+void BasicRequests::setHostName(const QString &_hostName){
+    hostName = _hostName;
+
+    if(hostName.endsWith('/')) hostName.removeLast();
+}
+
+void BasicRequests::setNetworkAccessManager(QNetworkAccessManager *_networkManager){
+    networkManager = _networkManager;
+}
+
+//------ Getters ------
+
+const QString& BasicRequests::getHostName() const {
+    return hostName;
+}
+
+QNetworkAccessManager* BasicRequests::getNetworkAccessManager() const {
+    return networkManager;
+}
