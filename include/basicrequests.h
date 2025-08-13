@@ -9,10 +9,6 @@
 #include <QMap>
 #include <QByteArray>
 
-struct Headers{
-    QMap<QByteArray, QByteArray> headers;
-};
-
 class BasicRequests : public QObject
 {
     Q_OBJECT
@@ -21,8 +17,8 @@ public:
     explicit BasicRequests(QObject *parent = nullptr);
 
     //Requests
-    QNetworkReply *post(const QString &route, const QByteArray &body, const Headers &headers = {}, int requestCode = -1);
-    QNetworkReply *get(const QString &route, const Headers &headers = {}, int requestCode = -1);
+    QNetworkReply *post(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
+    QNetworkReply *get(const QString &route, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
 
     //setters
     void setHostName(const QString &hostName);
@@ -45,7 +41,7 @@ private:
     QString hostName;
 
     //Utils
-    QNetworkRequest makeRequest(const QString &route, const Headers &headers);
+    QNetworkRequest makeRequest(const QString &route, const QMap<QByteArray, QByteArray> &headers);
     QUrl makeUrl(const QString &route);
 
 };

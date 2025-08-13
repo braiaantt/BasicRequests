@@ -10,7 +10,7 @@ BasicRequests::BasicRequests(QObject *parent) :
 
 //------ Requests ------
 
-QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body, const Headers &headers, int requestCode)
+QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers, int requestCode)
 {
     if(hostName.isEmpty()){
         qWarning()<<"Host Name inexistent";
@@ -26,7 +26,7 @@ QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body,
     return reply;
 }
 
-QNetworkReply* BasicRequests::get(const QString &route, const Headers &headers, int requestCode)
+QNetworkReply* BasicRequests::get(const QString &route, const QMap<QByteArray, QByteArray> &headers, int requestCode)
 {
     if(hostName.isEmpty()){
         qWarning()<<"Host Name inexistent";
@@ -60,12 +60,12 @@ void BasicRequests::requestFinished(){
 
 //------ Helpers ------
 
-QNetworkRequest BasicRequests::makeRequest(const QString &route, const Headers &headers){
+QNetworkRequest BasicRequests::makeRequest(const QString &route, const QMap<QByteArray, QByteArray> &headers){
 
     QNetworkRequest request(makeUrl(route));
 
     //set headers to request
-    for (auto it = headers.headers.begin(); it != headers.headers.end(); ++it) {
+    for (auto it = headers.begin(); it != headers.end(); ++it) {
         request.setRawHeader(it.key(), it.value());
     }
 
