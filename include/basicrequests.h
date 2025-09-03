@@ -9,6 +9,10 @@
 #include <QMap>
 #include <QByteArray>
 
+namespace BasicRequestsConstants {
+    inline const char* RequestTag = "requestTag";
+}
+
 class BasicRequests : public QObject
 {
     Q_OBJECT
