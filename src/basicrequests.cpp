@@ -20,7 +20,7 @@ QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body,
     QNetworkRequest request = makeRequest(route, headers);
 
     QNetworkReply *reply = networkManager->post(request, body);
-    reply->setProperty("requestTag", requestCode);
+    reply->setProperty(BasicRequestsConstants::RequestTag, requestCode);
     connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
 
     return reply;
@@ -36,7 +36,7 @@ QNetworkReply* BasicRequests::get(const QString &route, const QMap<QByteArray, Q
     QNetworkRequest request = makeRequest(route, headers);
 
     QNetworkReply *reply = networkManager->get(request);
-    reply->setProperty("requestTag", requestCode);
+    reply->setProperty(BasicRequestsConstants::RequestTag, requestCode);
     connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
 
     return reply;
