@@ -9,16 +9,15 @@
 #include <QMap>
 #include <QByteArray>
 
-namespace BasicRequestsConstants {
-    inline const char* RequestTag = "requestTag";
-}
-
 class BasicRequests : public QObject
 {
     Q_OBJECT
 
 public:
     explicit BasicRequests(QObject *parent = nullptr);
+
+    //consts
+    static constexpr const char* TagProperty = "tagProperty";
 
     //Requests
     QNetworkReply *post(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
@@ -27,10 +26,12 @@ public:
     //setters
     void setHostName(const QString &hostName);
     void setNetworkAccessManager(QNetworkAccessManager *networkManager);
+    void setAutoDeleteReply(bool flag);
 
     //getters
     const QString& getHostName() const;
     QNetworkAccessManager* getNetworkAccessManager() const;
+    bool getAutoDeleteReply() const;
 
 signals:
     void requestError(QNetworkReply *reply);
@@ -43,6 +44,9 @@ private slots:
 private:
     QNetworkAccessManager *networkManager;
     QString hostName;
+
+    //Flags
+    bool autoDeleteReply;
 
     //Utils
     QNetworkRequest makeRequest(const QString &route, const QMap<QByteArray, QByteArray> &headers);
