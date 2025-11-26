@@ -30,9 +30,9 @@ target_compile_definitions(BasicRequests PRIVATE BASICREQUESTS_LIBRARY)
 
 install(TARGETS BasicRequests
     EXPORT BasicRequestsTargets
-    ARCHIVE DESTINATION lib
-    LIBRARY DESTINATION lib
-    RUNTIME DESTINATION bin
+    ARCHIVE DESTINATION lib/$<CONFIG>
+    LIBRARY DESTINATION lib/$<CONFIG>
+    RUNTIME DESTINATION bin/$<CONFIG>
     INCLUDES DESTINATION include
 )
 
