@@ -3,7 +3,7 @@
 #include <QDir>
 
 BasicRequests::BasicRequests(QObject *parent) :
-    QObject(parent), networkManager(new QNetworkAccessManager(this))
+    QObject(parent), networkManager(new QNetworkAccessManager(this)), autoDeleteReply(true)
 {
 
 }
@@ -20,7 +20,7 @@ QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body,
     QNetworkRequest request = makeRequest(route, headers);
 
     QNetworkReply *reply = networkManager->post(request, body);
-    reply->setProperty(BasicRequestsConstants::RequestTag, requestCode);
+    reply->setProperty(BasicRequests::TagProperty, requestCode);
     connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
 
     return reply;
@@ -36,7 +36,7 @@ QNetworkReply* BasicRequests::get(const QString &route, const QMap<QByteArray, Q
     QNetworkRequest request = makeRequest(route, headers);
 
     QNetworkReply *reply = networkManager->get(request);
-    reply->setProperty(BasicRequestsConstants::RequestTag, requestCode);
+    reply->setProperty(BasicRequests::TagProperty, requestCode);
     connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
 
     return reply;
@@ -54,7 +54,9 @@ void BasicRequests::requestFinished(){
         emit requestError(reply);
     }
 
-    reply->deleteLater();
+    if(autoDeleteReply){
+        reply->deleteLater();
+    }
 
 }
 
@@ -97,6 +99,10 @@ void BasicRequests::setNetworkAccessManager(QNetworkAccessManager *_networkManag
     networkManager = _networkManager;
 }
 
+void BasicRequests::setAutoDeleteReply(bool flag){
+    autoDeleteReply = flag;
+}
+
 //------ Getters ------
 
 const QString& BasicRequests::getHostName() const {
@@ -105,4 +111,8 @@ const QString& BasicRequests::getHostName() const {
 
 QNetworkAccessManager* BasicRequests::getNetworkAccessManager() const {
     return networkManager;
+}
+
+bool BasicRequests::getAutoDeleteReply() const {
+    return autoDeleteReply;
 }
