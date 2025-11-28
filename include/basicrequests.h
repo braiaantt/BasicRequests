@@ -8,6 +8,7 @@
 #include <QString>
 #include <QMap>
 #include <QByteArray>
+#include <QHttpMultiPart>
 
 class BasicRequests : public QObject
 {
@@ -21,7 +22,10 @@ public:
 
     //Requests
     QNetworkReply *post(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
+    QNetworkReply *postMultipart(const QString &route, QHttpMultiPart *multiPart, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
     QNetworkReply *get(const QString &route, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
+    QNetworkReply *put(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
+    QNetworkReply *deleteResource(const QString &route, const QMap<QByteArray, QByteArray> &headers = {}, int requestCode = -1);
 
     //setters
     void setHostName(const QString &hostName);
