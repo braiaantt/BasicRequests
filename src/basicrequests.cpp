@@ -26,6 +26,21 @@ QNetworkReply* BasicRequests::post(const QString &route, const QByteArray &body,
     return reply;
 }
 
+QNetworkReply* BasicRequests::postMultipart(const QString &route, QHttpMultiPart *multiPart, const QMap<QByteArray, QByteArray> &headers, int requestCode)
+{
+    if(hostName.isEmpty()){
+        qWarning()<<"Host Name inexistent";
+        return nullptr;
+    }
+
+    QNetworkRequest request = makeRequest(route, headers);
+    QNetworkReply *reply = networkManager->post(request, multiPart);
+    reply->setProperty(BasicRequests::TagProperty, requestCode);
+    connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
+
+    return reply;
+}
+
 QNetworkReply* BasicRequests::get(const QString &route, const QMap<QByteArray, QByteArray> &headers, int requestCode)
 {
     if(hostName.isEmpty()){
@@ -36,6 +51,37 @@ QNetworkReply* BasicRequests::get(const QString &route, const QMap<QByteArray, Q
     QNetworkRequest request = makeRequest(route, headers);
 
     QNetworkReply *reply = networkManager->get(request);
+    reply->setProperty(BasicRequests::TagProperty, requestCode);
+    connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
+
+    return reply;
+}
+
+QNetworkReply* BasicRequests::put(const QString &route, const QByteArray &body, const QMap<QByteArray, QByteArray> &headers, int requestCode)
+{
+    if (hostName.isEmpty()) {
+        qWarning() << "Host Name inexistent";
+        return nullptr;
+    }
+
+    QNetworkRequest request = makeRequest(route, headers);
+
+    QNetworkReply *reply = networkManager->put(request, body);
+    reply->setProperty(BasicRequests::TagProperty, requestCode);
+    connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
+
+    return reply;
+}
+
+QNetworkReply* BasicRequests::deleteResource(const QString &route, const QMap<QByteArray, QByteArray> &headers, int requestCode)
+{
+    if(hostName.isEmpty()){
+        qWarning()<<"Host Name inexistent";
+        return nullptr;
+    }
+
+    QNetworkRequest request = makeRequest(route, headers);
+    QNetworkReply *reply = networkManager->deleteResource(request);
     reply->setProperty(BasicRequests::TagProperty, requestCode);
     connect(reply, &QNetworkReply::finished, this, &BasicRequests::requestFinished);
 
