@@ -77,99 +77,141 @@ La librería combina `hostName` + route, garantizando rutas válidas sin importa
 
 # 🚀 Implementaciones futuras
 
-El objetivo de esta evolución es permitir que cada solicitud HTTP pueda devolver objetos fuertemente tipados, con soporte para:
+## ❗ Problema actual
 
-- **Modelos globales** por instancia  
-- **Overrides específicos por request**  
-- **Diferenciación entre errores de red, errores HTTP y success**  
+Actualmente, **BasicRequests** facilita el envío de solicitudes HTTP, pero el resultado de cada request es un `QNetworkReply` crudo.
 
-Este diseño aporta flexibilidad, claridad y un mejor flujo al consumir APIs desde aplicaciones Qt.
+En aplicaciones pequeñas esto es suficiente, pero a medida que la aplicación crece comienzan a aparecer problemas comunes:
 
----
+- parsear JSON manualmente en cada request  
+- dificultad para detectar errores globales (por ejemplo, token vencido)  
+- imposibilidad de pre-procesar la respuesta de forma centralizada antes de que llegue a la lógica de negocio  
+- duplicación de lógica entre distintas requests  
+- acoplamiento entre la lógica de red y la lógica de la aplicación  
 
-## 🧱 Concepto fundamental
+Estos problemas hacen que el código de consumo de APIs se vuelva repetitivo, frágil y difícil de mantener.
 
-Cada request puede tener su propio modelo, pero también existe la posibilidad de definir modelos globales que se aplicarán automáticamente.
+## 💡 Solución propuesta
 
-El orden de prioridad es:
+La librería evolucionará incorporando dos nuevas entidades:
 
-1. **Modelo definido en la request**  
-2. **Modelo global configurado en la instancia**  
-3. **Fallback:** devolver JSON crudo o el `QNetworkReply`
+- **`ApiReply`**: interpreta una respuesta HTTP
+- **`ApiReplyConfig`**: define defaults compartidos y crea `ApiReply` preconfigurados
 
-Esto evita configuraciones excesivas y permite un comportamiento consistente en toda la aplicación.
+## 🧩 ApiReply
 
----
+`ApiReply` envuelve el `QNetworkReply` retornado por `BasicRequests` y permite:
 
-# 🌐 Niveles de Configuración
+- parseo automático de modelos  
+- separación clara de resultados  
+- agregar middlewares
+- señales tipadas  
 
-## 1. **Modelos Globales (Defaults)**
+Ejemplo básico:
 
-Se configuran una vez y aplican a todas las solicitudes:
+```cpp
+QNetworkReply *reply = basicRequests.post("/login", body);
 
-- Modelo para respuestas exitosas (`2xx`)  
-- Modelo para errores HTTP (`4xx` / `5xx`)
+ApiReply apiReply = ApiReply::from(reply)
+    .successModel<LoginResponse>()
+    .errorModel<ApiError>();
+```
 
-Ejemplo conceptual:
+## ⚡ Señales de resultado
 
-- `setDefaultSuccessModel<StandardResponse>()`  
-- `setDefaultErrorModel<ApiError>()`
+ApiReply emite una sola de las siguientes señales:
 
----
+```cpp
+void success(const LoginResponse& data);
+void httpError(const ApiError& error);
+void networkError(const QString& message);
+```
 
-## 2. **Modelos por Request (Overrides)**
+Entonces:
 
-Una request puede definir sus propios modelos, ignorando los globales:
+```cpp
+connect(apiReply, &ApiReply::success, this,
+        [](const LoginResponse& data) {
+            // respuesta OK
+        });
 
-- `post<LoginSuccess>()`  
-- `post<LoginSuccess, LoginError>()`  
+connect(apiReply, &ApiReply::httpError, this,
+        [](const ApiError& error) {
+            // error devuelto por la API
+        });
 
-Esto permite personalizar el comportamiento cuando una solicitud requiere un modelo diferente al estándar.
+connect(apiReply, &ApiReply::networkError, this,
+        [](const QString& msg) {
+            qDebug() << msg;
+        });
+```
 
----
+## 🌐 ApiReplyConfig (Defaults compartidos)
 
-# 🔀 Flujo Interno de Resolución de Modelo
+ApiReplyConfig permite centralizar configuración común y evitar repetición:
 
-Cuando una reply finaliza, BasicRequests evalúa:
+- middlewares compartidos
+- modelos por defecto
+- creación de ApiReply listos para usar
 
-1. **¿La request especificó un SuccessModel?**  
-   → Sí: se parsea la respuesta usando ese modelo.
+```cpp
+ApiReplyConfig config;
+config.addMiddleware(new RefreshAccessToken());
+config.setDefaultErrorModel<ApiError>();
 
-2. **¿No especificó modelo, pero existe un DefaultSuccessModel?**  
-   → Sí: se usa el modelo global.
+QNetworkReply *reply = basic.get("/users");
+ApiReply apiReply = config.create(reply);
 
-3. **¿No existe ningún modelo aplicable?**  
-   → Se devuelve JSON crudo o el `QNetworkReply`.
+```
 
-El mismo flujo aplica para errores HTTP (ErrorModel).
+## 🔁 Overrides por request
 
----
+Si se crea una instancia de `ApiReply` usando el `ApiReplyConfig` y este tiene un modelo de respuesta por `default`, igualmente se le puede configurar un modelo de respuesta al ApiReply ignorando o `reemplazando` el modelo de respuesta del ApiReplyConfig
 
-# ⚡ División de resultados
+```cpp
+auto apiReply = config.create(reply)
+    ->successModel<UserList>()
+    ->errorModel<UsersError>();
+```
 
-El nuevo sistema separa claramente tres tipos de resultado, emitiendo señales distintas:
+El uso de ApiReplyConfig es opcional: el usuario puede crear ApiReply manualmente si lo desea.
 
-### ✔ 1. **Success (200–299)**  
-- Se parsea usando el modelo correspondiente (local o global)  
-- Se emite: `requestSuccess(model)`  
+## 🔌 Middlewares
 
-### ✔ 2. **Error HTTP (400–599)**  
-- El servidor respondió, pero con un error  
-- Se intenta parsear usando el modelo correspondiente  
-- Se emite: `requestHttpError(errorModel)`  
+ApiReply permite ejecutar lógica reutilizable antes de emitir señales:
 
-### ✔ 3. **Network Error**  
-- No hubo respuesta del servidor  
-- Se emite: `requestNetworkError(message)`  
+```cpp
+apiReply->addMiddleware(new LoggingMiddleware());
+apiReply->addMiddleware(new AuthRefreshMiddleware());
+```
 
-Esta separación permite un manejo profesional y claro del flujo de red.
+## 📦 Respuesta por defecto (JSON)
 
----
+Cuando no se define un *response model* explícito, **ApiReply devuelve automáticamente la respuesta como JSON**.
 
-# 🧩 Ventajas del nuevo diseño
+Este comportamiento sigue los patrones habituales de APIs REST, donde el protocolo de comunicación estándar es **JSON**.
 
-- **Tipado fuerte:** las respuestas llegan como objetos de modelo.  
-- **Menos boilerplate:** no se parsea JSON manualmente.  
-- **Flexible:** modelo global + override por request.  
+- Si se define un `successModel`, la respuesta se parsea a ese modelo.
+- Si no se define ningún modelo, la respuesta se expone como JSON crudo.
+- El mismo criterio aplica para errores HTTP.
 
----
+Ejemplo sin modelo:
+
+```cpp
+auto reply = basic.get("/status");
+
+auto apiReply = config.create(reply);
+
+connect(apiReply, &ApiReply::success, this,
+        [](const QJsonObject& json) {
+            qDebug() << json;
+        });
+```
+
+## 🧠 Beneficios
+
+- señales claras y tipadas
+- menos parseo manual de JSON
+- menor duplicación de lógica
+- separación estricta de responsabilidades
+- diseño escalable sin complejidad innecesaria
